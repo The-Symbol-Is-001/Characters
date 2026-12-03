@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mở Khóa Nội Dung</title>
+    <meta name="theme-color" content="#121212">
+    <!-- Mở sẵn kết nối tới Supabase để lần kiểm tra mật khẩu nhanh hơn -->
+    <link rel="preconnect" href="https://andgpppjqlxbsrzohvos.supabase.co" crossorigin>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --input-bg: #2c2c2c;
+            --text-color: #e0e0e0;
+            --muted: #a0a0a0;
+            --accent: #4a4a4a;
+            --accent-hover: #5a5a5a;
+            --line: #2a2a2a;
+            --danger: #ff6b6b;
+            --warn: #ffa94d;
+            --ease: cubic-bezier(.22, .8, .3, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: radial-gradient(ellipse at 50% 30%, #1a1a1a 0%, var(--bg-color) 60%);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding: 20px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Khung chính */
+        .lock-container {
+            background: linear-gradient(180deg, #212121 0%, var(--card-bg) 100%);
+            padding: 48px 30px 32px;
+            border-radius: 20px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .04);
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+            position: relative;
+            border: 1px solid var(--line);
+            animation: rise .5s var(--ease) both;
+        }
+
+        @keyframes rise {
+            from { opacity: 0; transform: translateY(12px); }
+            to   { opacity: 1; transform: none; }
+        }
+
+        /* Ảnh nhân vật hình chữ nhật: rộng bằng đúng ô nhập mật khẩu, bo góc 12px đồng bộ */
+        .char-avatar {
+            width: 100%;
+            height: 165px;
+            border-radius: 12px;
+            object-fit: cover;
+            object-position: center;
+            margin: 0 auto 18px;
+            display: block;
+            border: 1px solid #3a3a3a;
+            background: #262626;
+        }
+        .char-avatar[hidden] { display: none; }
+
+        /* Khi có ảnh thì thu gọn khoảng cách tiêu đề một chút để khung không bị quá dài */
+        .lock-container.has-avatar .subtitle { margin-bottom: 20px; }
+
+        /* Menu 3 chấm */
+        .menu-container { position: absolute; top: 10px; left: 12px; }
+
+        .menu-btn {
+            background: none; border: none;
+            color: var(--muted);
+            font-size: 22px; line-height: 1;
+            cursor: pointer;
+            padding: 6px 11px;
+            border-radius: 10px;
+            transition: background .2s, color .2s;
+        }
+        .menu-btn:hover, .menu-btn:focus-visible { background: var(--input-bg); color: #fff; outline: none; }
+
+        .dropdown {
+            position: absolute; top: calc(100% + 4px); left: 0;
+            width: 140px;
+            background: var(--input-bg);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+            border: 1px solid #3a3a3a;
+            z-index: 10;
+            opacity: 0; transform: translateY(-6px) scale(.98);
+            transform-origin: top left;
+            pointer-events: none; visibility: hidden;
+            transition: opacity .18s, transform .18s var(--ease), visibility .18s;
+        }
+        .dropdown.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; }
+
+        .dropdown button {
+            width: 100%;
+            padding: 11px 14px;
+            background: none; border: none;
+            color: var(--text-color);
+            text-align: left; font-size: 14px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+        .dropdown button:hover, .dropdown button:focus-visible { background: var(--accent); outline: none; }
+
+        h2 {
+            margin-bottom: 8px;
+            font-size: 22px; font-weight: 600;
+            color: #fff;
+            word-break: break-word;
+            letter-spacing: .1px;
+        }
+
+        .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 26px; }
+
+        /* Ô nhập mật khẩu */
+        .field { position: relative; margin-bottom: 14px; }
+
+        #passwordInput {
+            width: 100%;
+            height: 48px;
+            padding: 0 48px 0 16px;
+            background: var(--input-bg);
+            border: 1px solid #3d3d3d;
+            color: #fff;
+            border-radius: 12px;
+            font: inherit; font-size: 15px;
+            outline: none;
+            transition: border-color .25s, box-shadow .25s, background .25s;
+        }
+        #passwordInput::placeholder { color: #7d7d7d; }
+        #passwordInput:focus { border-color: #8a8a8a; box-shadow: 0 0 0 4px rgba(255, 255, 255, .06); }
+        #passwordInput.masked { -webkit-text-security: disc; text-security: disc; }
+
+        .eye-btn {
+            position: absolute; right: 6px; top: 50%;
+            transform: translateY(-50%);
+            width: 36px; height: 36px;
+            display: grid; place-items: center;
+            background: none; border: none;
+            color: var(--muted);
+            border-radius: 9px;
+            cursor: pointer;
+            transition: background .2s, color .2s;
+        }
+        .eye-btn:hover, .eye-btn:focus-visible { background: #383838; color: #fff; outline: none; }
+        .eye-btn svg { width: 20px; height: 20px; }
+        .eye-btn .eye-off { display: none; }
+        .eye-btn[aria-pressed="true"] .eye-on { display: none; }
+        .eye-btn[aria-pressed="true"] .eye-off { display: block; }
+
+        .shake { animation: shake .4s; }
+        @keyframes shake {
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+
+        /* Nút Mở khóa */
+        .unlock-btn {
+            width: 100%; height: 48px;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            background: linear-gradient(180deg, #555 0%, var(--accent) 100%);
+            color: #fff;
+            border: 1px solid #5f5f5f;
+            font: inherit; font-size: 15px; font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: filter .2s, transform .1s;
+        }
+        .unlock-btn:hover:not(:disabled) { filter: brightness(1.12); }
+        .unlock-btn:active:not(:disabled) { transform: scale(.985); }
+        .unlock-btn:focus-visible { outline: 2px solid #8a8a8a; outline-offset: 2px; }
+
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2px solid rgba(255, 255, 255, .3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+            display: none;
+        }
+        .unlock-btn.loading .spinner { display: block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Khi bị khóa (disabled) */
+        input:disabled, button:disabled { opacity: .45; cursor: not-allowed; }
+        .unlock-btn.loading:disabled { opacity: 1; cursor: progress; }
+
+        /* Thông báo */
+        .msg { min-height: 20px; margin-top: 16px; font-size: 13px; line-height: 1.5; }
+        .msg.error { color: var(--danger); }
+        .msg.lock  { color: var(--warn); }
+        .msg.fade  { animation: fade .3s var(--ease); }
+        @keyframes fade { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+        /* Popup xem thông tin */
+        .modal {
+            position: fixed; inset: 0;
+            background: rgba(0, 0, 0, .7);
+            -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 100; padding: 20px;
+            opacity: 0; visibility: hidden;
+            transition: opacity .2s, visibility .2s;
+        }
+        .modal.show { opacity: 1; visibility: visible; }
+
+        .modal-content {
+            background: var(--card-bg);
+            padding: 26px;
+            border-radius: 18px;
+            width: 100%; max-width: 340px;
+            text-align: left;
+            border: 1px solid #333;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+            transform: translateY(10px) scale(.98);
+            transition: transform .25s var(--ease);
+        }
+        .modal.show .modal-content { transform: none; }
+
+        .modal-content h3 { margin-bottom: 12px; color: #fff; font-weight: 600; }
+        .modal-content p { font-size: 14px; color: #ccc; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+
+        .close-btn {
+            background: var(--accent); color: #fff;
+            border: 1px solid #5f5f5f;
+            padding: 9px 20px;
+            cursor: pointer;
+            border-radius: 10px;
+            margin-top: 20px;
+            float: right;
+            font-size: 13px;
+            transition: background .2s;
+        }
+        .close-btn:hover { background: var(--accent-hover); }
+        .modal-content::after { content: ""; display: block; clear: both; }
+
+        /* Thông báo nhỏ phía dưới */
+        .toast {
+            position: fixed; left: 50%; bottom: 28px;
+            transform: translate(-50%, 20px);
+            background: #2c2c2c; color: #eee;
+            border: 1px solid #3d3d3d;
+            padding: 11px 18px;
+            border-radius: 999px;
+            font-size: 13px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+            opacity: 0; pointer-events: none;
+            transition: opacity .25s, transform .25s var(--ease);
+            z-index: 200;
+            max-width: calc(100% - 40px); text-align: center;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <main class="lock-container" id="card">
+        <!-- Nút 3 chấm và menu -->
+        <div class="menu-container">
+            <button class="menu-btn" id="menuBtn" aria-label="Tùy chọn" aria-haspopup="true" aria-expanded="false">⋮</button>
+            <div class="dropdown" id="dropdownMenu" role="menu">
+                <button role="menuitem" id="infoBtn">Thông tin</button>
+                <button role="menuitem" id="shareBtn">Chia sẻ</button>
+            </div>
+        </div>
+
+        <!-- Ảnh đại diện hình chữ nhật (tự ẩn khi không có link avatar) -->
+        <img id="charAvatar" class="char-avatar" alt="" hidden>
+
+        <!-- Tiêu đề và mô tả -->
+        <h2 id="charName">Đang tải...</h2>
+        <p class="subtitle" id="subtitleText">Vui lòng nhập mật khẩu để mở khóa</p>
+
+        <!-- Ô nhập & nút bấm -->
+        <form id="unlockForm" autocomplete="off" novalidate>
+            <div class="field" id="field">
+                <input type="text" id="passwordInput" class="masked" placeholder="Mật khẩu..."
+                       name="unlock-code" autocomplete="off" autocapitalize="off" autocorrect="off"
+                       spellcheck="false" enterkeyhint="go" aria-label="Mật khẩu">
+                <button type="button" class="eye-btn" id="eyeBtn" aria-label="Hiện mật khẩu" aria-pressed="false">
+                    <svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+                    </svg>
+                    <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.5 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>
+                    </svg>
+                </button>
+            </div>
+            <button type="submit" id="unlockBtn" class="unlock-btn">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="unlockLabel">Mở khóa</span>
+            </button>
+        </form>
+
+        <!-- Thông báo -->
+        <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    </main>
+
+    <!-- Modal Thông tin -->
+    <div class="modal" id="infoModal" aria-hidden="true">
+        <div class="modal-content" role="dialog" aria-labelledby="infoTitle">
+            <h3 id="infoTitle">Thông tin</h3>
+            <p id="charInfo">Đang tải thông tin...</p>
+            <button class="close-btn" id="closeBtn">Đóng</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+        // ==========================================
+        // 1. THÔNG TIN SUPABASE
+        // ==========================================
+        const SUPABASE_URL = 'https://odxvlkmictcadwzjqfln.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_6ttXy5vevmCwGdY7NJw6dw_CfxLdzcm';
+
+        async function rpc(fn, args, timeoutMs = 12000) {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+                    method: 'POST',
+                    headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(args),
+                    signal: ctrl.signal
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return await res.json();
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        // ==========================================
+        // 2. LẤY ID NHÂN VẬT TỪ ĐƯỜNG LINK
+        // ==========================================
+        const urlParams = new URLSearchParams(window.location.search);
+        let charId = urlParams.get('id');
+
+        if (!charId) {
+            const hostParts = window.location.hostname.split('.');
+            charId = (hostParts.length > 2 && hostParts[0] !== 'www') ? hostParts[0] : 'nhanvat1';
+        }
+        charId = charId.toLowerCase();
+
+        // ==========================================
+        // 3. MÃ THIẾT BỊ (lớp phụ cùng với IP phía máy chủ)
+        //    Lưu ở cả localStorage và cookie, nên xoá một nơi vẫn khôi phục từ nơi còn lại.
+        //    Máy chủ mới là nơi quyết định khoá; mã này chỉ giúp nhận ra cùng một thiết bị
+        //    khi người dùng đổi IP/VPN.
+        // ==========================================
+        const DEVICE_KEY = 'dvc_id';
+
+        function newDeviceId() {
+            if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+            const b = new Uint8Array(16);
+            (window.crypto || window.msCrypto).getRandomValues(b);
+            return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+        }
+
+        function getDeviceId() {
+            const ok = (v) => typeof v === 'string' && /^[0-9a-fA-F-]{16,64}$/.test(v);
+            let id = null;
+            try { id = localStorage.getItem(DEVICE_KEY); } catch (e) {}
+            if (!ok(id)) {
+                const m = document.cookie.match(new RegExp('(?:^|; )' + DEVICE_KEY + '=([^;]+)'));
+                id = m ? m[1] : null;
+            }
+            if (!ok(id)) id = newDeviceId();
+            try { localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
+            try {
+                document.cookie = `${DEVICE_KEY}=${id}; max-age=63072000; path=/; SameSite=Lax` +
+                                  (location.protocol === 'https:' ? '; Secure' : '');
+            } catch (e) {}
+            return id;
+        }
+        const DEVICE_ID = getDeviceId();
+
+        // ==========================================
+        // 4. THAM CHIẾU GIAO DIỆN
+        // ==========================================
+        const $ = (id) => document.getElementById(id);
+        const card = $('card'), input = $('passwordInput'), unlockBtn = $('unlockBtn'),
+              unlockLabel = $('unlockLabel'), msg = $('msg'), subtitle = $('subtitleText'),
+              eyeBtn = $('eyeBtn'), field = $('field'), avatarEl = $('charAvatar');
+
+        const SUBTITLE_DEFAULT = subtitle.innerText;
+        let busy = false;
+        let fatal = false;
+        let lockEnd = 0;
+        let lockTimer = null;
+
+        function showMsg(text, kind) {
+            msg.className = 'msg' + (kind ? ' ' + kind + ' fade' : '');
+            msg.textContent = text || '';
+        }
+
+        function toast(text) {
+            const t = $('toast');
+            t.textContent = text;
+            t.classList.add('show');
+            clearTimeout(toast._t);
+            toast._t = setTimeout(() => t.classList.remove('show'), 2600);
+        }
+
+        // ==========================================
+        // 5. KHÓA: MÁY CHỦ LÀ NƠI QUYẾT ĐỊNH
+        //    (localStorage chỉ để hiện trạng thái khóa ngay lập tức trước khi máy chủ trả lời)
+        // ==========================================
+        const HINT_KEY = `lock_${charId}`;
+
+        // Định dạng: X giờ Y phút | X giờ | X phút Y giây | X giây
+        function formatRemaining(ms) {
+            const s = Math.max(0, Math.ceil(ms / 1000));
+            const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+            if (h > 0) return m > 0 ? `${h} giờ ${m} phút` : `${h} giờ`;
+            if (m > 0) return `${m} phút ${sec} giây`;
+            return `${sec} giây`;
+        }
+
+        function renderLock() {
+            const left = lockEnd - Date.now();
+            if (left <= 0) { clearLock(); return; }
+            showMsg(`Bạn đã đạt giới hạn lượt nhập. Vui lòng thử lại sau ${formatRemaining(left)}.`, 'lock');
+        }
+
+        function applyLock(seconds) {
+            lockEnd = Date.now() + seconds * 1000;
+            try { localStorage.setItem(HINT_KEY, JSON.stringify({ until: lockEnd })); } catch (e) {}
+            input.disabled = true;
+            unlockBtn.disabled = true;
+            card.classList.add('is-locked');
+            subtitle.innerText = 'Truy cập tạm thời bị khóa';
+            renderLock();
+            clearInterval(lockTimer);
+            lockTimer = setInterval(renderLock, 1000);
+        }
+
+        function clearLock() {
+            clearInterval(lockTimer);
+            lockEnd = 0;
+            try { localStorage.removeItem(HINT_KEY); } catch (e) {}
+            card.classList.remove('is-locked');
+            if (fatal) return;
+            input.disabled = false;
+            unlockBtn.disabled = false;
+            subtitle.innerText = SUBTITLE_DEFAULT;
+            showMsg('');
+        }
+
+        // Trang chỉ dành cho khu vực Việt Nam (khi nhân vật bật vn_only trong Supabase)
+        function blockRegion() {
+            fatal = true;
+            input.disabled = true;
+            unlockBtn.disabled = true;
+            subtitle.innerText = 'Nội dung này chỉ khả dụng tại Việt Nam';
+            showMsg('');
+        }
+
+        try {
+            const hint = JSON.parse(localStorage.getItem(HINT_KEY) || 'null');
+            if (hint && hint.until > Date.now()) applyLock((hint.until - Date.now()) / 1000);
+        } catch (e) {}
+
+        // ==========================================
+        // 6. TẢI DỮ LIỆU (chạy song song)
+        // ==========================================
+        async function loadData() {
+            const infoReq = rpc('get_character_info', { char_id: charId });
+            const lockReq = rpc('lock_status', { p_char: charId, p_device: DEVICE_ID });
+
+            try {
+                const data = await infoReq;
+                if (data && data.name) {
+                    $('charName').innerText = data.name;
+                    $('charInfo').innerText = data.info || 'Không có thông tin thêm.';
+
+                    // Chỉ hiện khung ảnh khi tải ảnh thành công (tránh làm lệch khung nếu link hỏng)
+                    if (data.avatar && data.avatar.trim() !== '') {
+                        avatarEl.onload = () => {
+                            avatarEl.hidden = false;
+                            card.classList.add('has-avatar');
+                        };
+                        avatarEl.onerror = () => {
+                            avatarEl.hidden = true;
+                            card.classList.remove('has-avatar');
+                        };
+                        avatarEl.alt = data.name;
+                        avatarEl.src = data.avatar.trim();
+                    } else {
+                        avatarEl.hidden = true;
+                        card.classList.remove('has-avatar');
+                    }
+                } else {
+                    fatal = true;
+                    $('charName').innerText = 'Không tìm thấy nhân vật';
+                    subtitle.innerText = 'Vui lòng kiểm tra lại đường link (id)';
+                    input.disabled = true;
+                    unlockBtn.disabled = true;
+                }
+            } catch (err) {
+                console.error('Lỗi kết nối Supabase:', err);
+                fatal = true;
+                $('charName').innerText = 'Lỗi kết nối';
+                subtitle.innerText = 'Không thể lấy dữ liệu từ máy chủ';
+                input.disabled = true;
+                unlockBtn.disabled = true;
+            }
+
+            try {
+                const st = await lockReq;
+                if (st && st.region_blocked) blockRegion();
+                else if (st && st.locked) applyLock(st.retry_after);
+                else if (lockEnd) clearLock();
+            } catch (err) {
+                console.error('Không lấy được trạng thái khóa:', err);
+            }
+        }
+        loadData();
+
+        // ==========================================
+        // 7. Ô NHẬP: HIỆN/ẨN MẬT KHẨU, GÕ CÓ DẤU
+        // ==========================================
+        const canMaskByCss = !!(window.CSS && CSS.supports && CSS.supports('-webkit-text-security', 'disc'));
+        let revealed = false;
+
+        function applyReveal() {
+            if (canMaskByCss) {
+                input.type = 'text';
+                input.classList.toggle('masked', !revealed);
+            } else {
+                input.type = revealed ? 'text' : 'password';
+                input.classList.remove('masked');
+            }
+            eyeBtn.setAttribute('aria-pressed', String(revealed));
+            eyeBtn.setAttribute('aria-label', revealed ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+        }
+        applyReveal();
+
+        eyeBtn.addEventListener('mousedown', (e) => e.preventDefault());
+        eyeBtn.addEventListener('click', () => { revealed = !revealed; applyReveal(); input.focus(); });
+
+        // ==========================================
+        // 8. MỞ KHÓA (Không phân biệt HOA/thường - máy chủ tự chuẩn hoá)
+        //    Mỗi lượt nhập đều được máy chủ đếm, kể cả lượt thứ 3 đúng hay sai.
+        // ==========================================
+        function setBusy(on) {
+            busy = on;
+            unlockBtn.classList.toggle('loading', on);
+            unlockLabel.textContent = on ? 'Đang kiểm tra...' : 'Mở khóa';
+            if (on) unlockBtn.disabled = true;
+            else if (!lockEnd && !fatal) unlockBtn.disabled = false;
+        }
+
+        function wrongAnim() {
+            field.classList.remove('shake');
+            void field.offsetWidth;
+            field.classList.add('shake');
+        }
+
+        async function unlock() {
+            if (busy || lockEnd || fatal) return;
+
+            const pass = input.value.trim().normalize('NFC');
+            if (!pass) { input.focus(); wrongAnim(); return; }
+
+            showMsg('');
+            setBusy(true);
+
+            try {
+                const res = await rpc('try_unlock', { p_char: charId, p_pass: pass, p_device: DEVICE_ID });
+                setBusy(false);
+
+                // Đúng mật khẩu (kể cả khi đây là lượt cuối và ô nhập sẽ bị khóa sau đó)
+                if (res && res.ok && typeof res.url === 'string' && /^https?:\/\//i.test(res.url)) {
+                    card.classList.add('is-open');
+                    unlockLabel.textContent = 'Đã mở khóa ✓';
+                    window.location.href = res.url;
+                    return;
+                }
+
+                input.value = '';
+
+                if (res && res.region) { blockRegion(); return; }
+
+                if (res && res.locked) {
+                    applyLock(res.retry_after || 86400);
+                    return;
+                }
+
+                // Sai mật khẩu
+                wrongAnim();
+                const left = res && typeof res.remaining === 'number' ? res.remaining : null;
+                showMsg(left === null
+                    ? 'Mật khẩu không chính xác!'
+                    : `Mật khẩu không chính xác! Bạn còn ${left} lần thử.`, 'error');
+                input.focus();
+            } catch (err) {
+                console.error(err);
+                setBusy(false);
+                toast('Lỗi kết nối máy chủ! Vui lòng thử lại sau.');
+            }
+        }
+
+        $('unlockForm').addEventListener('submit', (e) => { e.preventDefault(); unlock(); });
+
+        // ==========================================
+        // 9. MENU, MODAL, CHIA SẺ
+        // ==========================================
+        const menu = $('dropdownMenu'), menuBtn = $('menuBtn'), modal = $('infoModal');
+
+        function setMenu(open) {
+            menu.classList.toggle('show', open);
+            menuBtn.setAttribute('aria-expanded', String(open));
+        }
+        menuBtn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(!menu.classList.contains('show')); });
+        document.addEventListener('click', (e) => { if (!menu.contains(e.target)) setMenu(false); });
+
+        function openInfo() { setMenu(false); modal.classList.add('show'); modal.setAttribute('aria-hidden', 'false'); $('closeBtn').focus(); }
+        function closeInfo() { modal.classList.remove('show'); modal.setAttribute('aria-hidden', 'true'); }
+
+        $('infoBtn').addEventListener('click', openInfo);
+        $('closeBtn').addEventListener('click', closeInfo);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeInfo(); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { closeInfo(); setMenu(false); }
+        });
+
+        $('shareBtn').addEventListener('click', async () => {
+            setMenu(false);
+            try {
+                await navigator.clipboard.writeText(window.location.href);
+                toast('Đã sao chép đường link dẫn tới ô mở khóa này!');
+            } catch (e) {
+                toast('Không thể tự sao chép link. Vui lòng sao chép trên thanh địa chỉ.');
+            }
+        });
+    </script>
+</body>
+</html>
