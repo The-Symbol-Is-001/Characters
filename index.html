@@ -205,6 +205,19 @@
         .msg.fade  { animation: fade .3s var(--ease); }
         @keyframes fade { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
+        /* Thông báo khi ô nhập đã hết hạn (màu chữ do chủ trang chọn, đặt bằng JS) */
+        .expired-msg {
+            margin-top: 6px;
+            font-size: 16px; line-height: 1.6;
+            white-space: pre-wrap; word-break: break-word;
+            color: var(--text-color);
+            animation: fade .3s var(--ease);
+        }
+        .expired-msg[hidden] { display: none; }
+        .lock-container.is-expired #unlockForm,
+        .lock-container.is-expired .subtitle,
+        .lock-container.is-expired .msg { display: none; }
+
         /* Popup xem thông tin */
         .modal {
             position: fixed; inset: 0;
@@ -288,6 +301,9 @@
         <h2 id="charName">Đang tải...</h2>
         <p class="subtitle" id="subtitleText">Vui lòng nhập mật khẩu để mở khóa</p>
 
+        <!-- Thông báo hết hạn (thay cho ô nhập) -->
+        <p class="expired-msg" id="expiredMsg" role="status" hidden></p>
+
         <!-- Ô nhập & nút bấm -->
         <form id="unlockForm" autocomplete="off" novalidate>
             <div class="field" id="field">
@@ -328,8 +344,8 @@
         // ==========================================
         // 1. THÔNG TIN SUPABASE
         // ==========================================
-        const SUPABASE_URL = 'https://odxvlkmictcadwzjqfln.supabase.co';
-        const SUPABASE_KEY = 'sb_publishable_6ttXy5vevmCwGdY7NJw6dw_CfxLdzcm';
+        const SUPABASE_URL = 'https://andgpppjqlxbsrzohvos.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_klHTgvxNfB8gUgxLIiFRmQ_BbSPL-j5';
 
         async function rpc(fn, args, timeoutMs = 12000) {
             const ctrl = new AbortController();
@@ -465,6 +481,24 @@
             showMsg('');
         }
 
+        // Đã hết hạn: ẩn ô nhập, hiện thông báo với màu chữ đã chọn trong Supabase
+        function showExpired(message, color) {
+            fatal = true;
+            clearInterval(lockTimer);
+            lockEnd = 0;
+            try { localStorage.removeItem(HINT_KEY); } catch (e) {}
+            input.disabled = true;
+            unlockBtn.disabled = true;
+            showMsg('');
+            card.classList.remove('is-locked');
+            card.classList.add('is-expired');
+            const el = $('expiredMsg');
+            el.textContent = (message && String(message).trim()) || 'Nội dung này đã hết hạn.';
+            // Chỉ nhận mã màu hex (#rgb hoặc #rrggbb), sai định dạng thì dùng màu mặc định của trang
+            el.style.color = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color || '') ? color : '';
+            el.hidden = false;
+        }
+
         // Trang chỉ dành cho khu vực Việt Nam (khi nhân vật bật vn_only trong Supabase)
         function blockRegion() {
             fatal = true;
@@ -491,6 +525,7 @@
                 if (data && data.name) {
                     $('charName').innerText = data.name;
                     $('charInfo').innerText = data.info || 'Không có thông tin thêm.';
+                    if (data.expired) showExpired(data.expired_message, data.expired_color);
 
                     // Chỉ hiện khung ảnh khi tải ảnh thành công (tránh làm lệch khung nếu link hỏng)
                     if (data.avatar && data.avatar.trim() !== '') {
@@ -526,7 +561,8 @@
 
             try {
                 const st = await lockReq;
-                if (st && st.region_blocked) blockRegion();
+                if (st && st.expired) showExpired(st.expired_message, st.expired_color);
+                else if (st && st.region_blocked) blockRegion();
                 else if (st && st.locked) applyLock(st.retry_after);
                 else if (lockEnd) clearLock();
             } catch (err) {
@@ -597,6 +633,9 @@
                 }
 
                 input.value = '';
+
+                // Trang đang mở thì vừa hết hạn
+                if (res && res.expired) { showExpired(res.expired_message, res.expired_color); return; }
 
                 if (res && res.region) { blockRegion(); return; }
 
