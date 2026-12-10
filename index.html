@@ -214,9 +214,23 @@
             animation: fade .3s var(--ease);
         }
         .expired-msg[hidden] { display: none; }
-        .lock-container.is-expired #unlockForm,
-        .lock-container.is-expired .subtitle,
-        .lock-container.is-expired .msg { display: none; }
+        .lock-container.is-closed #unlockForm,
+        .lock-container.is-closed .subtitle,
+        .lock-container.is-closed .msg { display: none; }
+
+        /* Dòng "sẽ mở sau / sẽ đóng sau ...": nằm ngay dưới nút Mở khóa (màu chữ đặt bằng JS) */
+        .note-msg {
+            margin-top: 14px;
+            font-size: 13px; line-height: 1.5;
+            white-space: pre-wrap; word-break: break-word;
+            color: var(--muted);
+        }
+        .note-msg[hidden] { display: none; }
+
+        /* Chưa mở / IP nước ngoài: ẩn ô nhập (nút Mở khóa vẫn hiện nhưng mờ đi) */
+        .lock-container.no-input #field,
+        .lock-container.no-input .subtitle { display: none; }
+        .lock-container.no-input .unlock-btn { margin-top: 14px; }
 
         /* Popup xem thông tin */
         .modal {
@@ -324,6 +338,9 @@
                 <span id="unlockLabel">Mở khóa</span>
             </button>
         </form>
+
+        <!-- "Nội dung sẽ mở sau ..." / "Nội dung sẽ đóng sau ..." (ngay dưới nút Mở khóa) -->
+        <p class="note-msg" id="noteMsg" role="status" hidden></p>
 
         <!-- Thông báo -->
         <p class="msg" id="msg" role="status" aria-live="polite"></p>
@@ -481,8 +498,73 @@
             showMsg('');
         }
 
-        // Đã hết hạn: ẩn ô nhập, hiện thông báo với màu chữ đã chọn trong Supabase
-        function showExpired(message, color) {
+        // ==========================================
+        // HẠN ĐÓNG / GIỜ MỞ / CẢNH BÁO SẮP ĐÓNG (máy chủ quyết định, trang chỉ hiển thị)
+        // ==========================================
+
+        // Đếm ngược cho "sẽ mở sau" / "sẽ đóng sau":
+        //   từ 1 ngày trở lên  -> chỉ hiện ngày, KHÔNG hiện giờ (làm tròn xuống): "3 ngày"
+        //   dưới 1 ngày        -> mới hiện giờ: "5 giờ 20 phút" | "5 giờ" | "20 phút 8 giây" | "8 giây"
+        function formatLong(ms) {
+            const s = Math.max(0, Math.ceil(ms / 1000));
+            if (s >= 86400) return `${Math.floor(s / 86400)} ngày`;
+            const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+            if (h > 0) return m > 0 ? `${h} giờ ${m} phút` : `${h} giờ`;
+            if (m > 0) return `${m} phút ${sec} giây`;
+            return `${sec} giây`;
+        }
+
+        // Chỉ nhận mã màu hex (#rgb hoặc #rrggbb), sai định dạng thì dùng màu mặc định của trang
+        const validColor = (c) => /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(c || '') ? c : '';
+        const fillTpl = (text, ms) => text.replace(/\{con_lai\}/g, ms == null ? '' : formatLong(ms));
+
+        let stateTimer = null;
+
+        // Đếm ngược theo số giây máy chủ trả về (không phụ thuộc đồng hồ máy người dùng).
+        // Dùng setInterval 1 giây thay vì setTimeout dài để không bị tràn khi thời gian chờ quá lâu.
+        function startCountdown(seconds, render) {
+            clearInterval(stateTimer);
+            const end = Date.now() + seconds * 1000;
+            const tick = () => {
+                const left = end - Date.now();
+                if (left <= 0) {
+                    clearInterval(stateTimer);
+                    render(0);
+                    refreshSoon();
+                    return;
+                }
+                render(left);
+            };
+            tick();
+            stateTimer = setInterval(tick, 1000);
+        }
+
+        // Đến giờ thì tải lại trang để lấy trạng thái mới (đã mở / đã hết hạn). Có chốt chặn tránh tải lại liên tục.
+        function refreshSoon() {
+            try {
+                const last = Number(sessionStorage.getItem('state_refresh')) || 0;
+                if (Date.now() - last < 8000) return;
+                sessionStorage.setItem('state_refresh', String(Date.now()));
+            } catch (e) {}
+            setTimeout(() => location.reload(), 1500);
+        }
+
+        // Dòng thông báo nằm NGAY DƯỚI nút "Mở khóa" (màu chữ do chủ trang chọn trong Supabase).
+        // seconds > 0: có đếm ngược, thay {con_lai} trong câu bằng thời gian còn lại.
+        function showNote(text, color, seconds) {
+            const el = $('noteMsg');
+            el.style.color = validColor(color);
+            el.hidden = false;
+            if (seconds > 0) {
+                startCountdown(seconds, (left) => { el.textContent = fillTpl(text, left); });
+            } else {
+                clearInterval(stateTimer);
+                el.textContent = fillTpl(text, null);
+            }
+        }
+
+        // Dùng chung khi ô nhập không còn dùng được
+        function stopLockUi() {
             fatal = true;
             clearInterval(lockTimer);
             lockEnd = 0;
@@ -491,21 +573,40 @@
             unlockBtn.disabled = true;
             showMsg('');
             card.classList.remove('is-locked');
-            card.classList.add('is-expired');
+        }
+
+        // Đã hết hạn: ẩn ô nhập, nút và mô tả, chỉ còn thông báo với màu chữ đã chọn
+        function showExpired(message, color) {
+            stopLockUi();
+            clearInterval(stateTimer);
+            card.classList.remove('no-input');
+            card.classList.add('is-closed');
+            $('noteMsg').hidden = true;
             const el = $('expiredMsg');
-            el.textContent = (message && String(message).trim()) || 'Nội dung này đã hết hạn.';
-            // Chỉ nhận mã màu hex (#rgb hoặc #rrggbb), sai định dạng thì dùng màu mặc định của trang
-            el.style.color = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color || '') ? color : '';
+            const text = (message && String(message).trim()) || 'Nội dung này đã hết hạn.';
+            el.style.color = validColor(color);
+            el.textContent = fillTpl(text, null);
             el.hidden = false;
         }
 
-        // Trang chỉ dành cho khu vực Việt Nam (khi nhân vật bật vn_only trong Supabase)
+        // Chưa đến giờ mở: ẩn ô nhập, nút Mở khóa mờ đi, dòng "Nội dung sẽ mở sau ..." hiện ngay dưới nút
+        function showNotOpen(message, color, seconds) {
+            stopLockUi();
+            card.classList.add('no-input');
+            showNote((message && String(message).trim()) || 'Nội dung sẽ mở sau {con_lai}', color, seconds);
+        }
+
+        // Sắp đóng: ô nhập vẫn dùng được, chỉ hiện thêm dòng "Nội dung sẽ đóng sau ..." dưới nút
+        function showWarn(message, color, seconds) {
+            showNote((message && String(message).trim()) || 'Nội dung sẽ đóng sau {con_lai}', color, seconds);
+        }
+
+        // IP nước ngoài/VPN khi nhân vật chỉ dành cho Việt Nam (vn_only): ẩn ô nhập
         function blockRegion() {
-            fatal = true;
-            input.disabled = true;
-            unlockBtn.disabled = true;
-            subtitle.innerText = 'Nội dung này chỉ khả dụng tại Việt Nam';
-            showMsg('');
+            stopLockUi();
+            clearInterval(stateTimer);
+            card.classList.add('no-input');
+            showNote('Nội dung này chỉ khả dụng tại Việt Nam.', '#ffa94d', 0);
         }
 
         try {
@@ -526,6 +627,9 @@
                     $('charName').innerText = data.name;
                     $('charInfo').innerText = data.info || 'Không có thông tin thêm.';
                     if (data.expired) showExpired(data.expired_message, data.expired_color);
+                    else if (data.not_open) showNotOpen(data.not_open_message, data.not_open_color, data.opens_in);
+                    else if (data.region_blocked) blockRegion();
+                    else if (data.warn) showWarn(data.warn_message, data.warn_color, data.expires_in);
 
                     // Chỉ hiện khung ảnh khi tải ảnh thành công (tránh làm lệch khung nếu link hỏng)
                     if (data.avatar && data.avatar.trim() !== '') {
@@ -562,6 +666,7 @@
             try {
                 const st = await lockReq;
                 if (st && st.expired) showExpired(st.expired_message, st.expired_color);
+                else if (st && st.not_open) showNotOpen(st.not_open_message, st.not_open_color, st.opens_in);
                 else if (st && st.region_blocked) blockRegion();
                 else if (st && st.locked) applyLock(st.retry_after);
                 else if (lockEnd) clearLock();
@@ -636,6 +741,7 @@
 
                 // Trang đang mở thì vừa hết hạn
                 if (res && res.expired) { showExpired(res.expired_message, res.expired_color); return; }
+                if (res && res.not_open) { showNotOpen(res.not_open_message, res.not_open_color, res.opens_in); return; }
 
                 if (res && res.region) { blockRegion(); return; }
 
