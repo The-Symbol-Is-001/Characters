@@ -232,6 +232,9 @@
         .lock-container.no-input .subtitle { display: none; }
         .lock-container.no-input .unlock-btn { margin-top: 14px; }
 
+        /* Chưa đến giờ mở: ẩn luôn nút Mở khóa, chỉ còn dòng "Nội dung sẽ mở sau ..." */
+        .lock-container.is-not-open #unlockForm { display: none; }
+
         /* Popup xem thông tin */
         .modal {
             position: fixed; inset: 0;
@@ -592,7 +595,7 @@
         // Chưa đến giờ mở: ẩn ô nhập, nút Mở khóa mờ đi, dòng "Nội dung sẽ mở sau ..." hiện ngay dưới nút
         function showNotOpen(message, color, seconds) {
             stopLockUi();
-            card.classList.add('no-input');
+            card.classList.add('no-input', 'is-not-open');
             showNote((message && String(message).trim()) || 'Nội dung sẽ mở sau {con_lai}', color, seconds);
         }
 
