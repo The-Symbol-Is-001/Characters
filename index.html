@@ -235,6 +235,58 @@
         /* Chưa đến giờ mở: ẩn luôn nút Mở khóa, chỉ còn dòng "Nội dung sẽ mở sau ..." */
         .lock-container.is-not-open #unlockForm { display: none; }
 
+        /* Mở miễn phí: thay ô nhập và nút Mở khóa bằng 2 nút Thông tin / Chia sẻ */
+        .free-actions { display: none; flex-direction: column; gap: 10px; margin-top: 14px; }
+        .lock-container.is-free #unlockForm { display: none; }
+        .lock-container.is-free .free-actions { display: flex; }
+        .free-btn {
+            width: 100%; height: 46px;
+            background: linear-gradient(180deg, #555 0%, var(--accent) 100%);
+            color: #fff;
+            border: 1px solid #5f5f5f;
+            font: inherit; font-size: 15px; font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: filter .2s, transform .1s;
+        }
+        .free-btn:hover:not(:disabled) { filter: brightness(1.12); }
+        .free-btn:active:not(:disabled) { transform: scale(.985); }
+        .free-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+        /* Nút Mở trong popup Thông tin: chỉ hiện khi đang trong khoảng miễn phí */
+        /* Popup: nội dung dài thì cuộn trong popup, nút Mở nằm sau phần chữ; nút X ở góc trên bên phải */
+        .modal-content { position: relative; }
+        .modal-body { max-height: calc(100dvh - 130px); overflow-y: auto; }
+        .modal-x {
+            position: absolute; top: 12px; right: 12px;
+            background: none; border: none;
+            color: var(--muted);
+            width: 36px; height: 36px;
+            display: grid; place-items: center;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background .2s, color .2s;
+        }
+        .modal-x:hover, .modal-x:focus-visible { background: var(--input-bg); color: #fff; outline: none; }
+        .modal-x svg { width: 18px; height: 18px; }
+        .free-open-btn {
+            display: none;
+            background: linear-gradient(180deg, #555 0%, var(--accent) 100%);
+            color: #fff;
+            border: 1px solid #5f5f5f;
+            padding: 9px 20px;
+            border-radius: 10px;
+            font: inherit; font-size: 13px; font-weight: 600;
+            cursor: pointer;
+        }
+        /* Nút Mở: chiếm toàn bộ chiều rộng, nằm giữa, sau phần thông tin */
+        body.is-free .free-open-btn {
+            display: block; width: 100%; height: 46px;
+            margin-top: 20px; padding: 0;
+            font-size: 15px; border-radius: 12px;
+        }
+        .free-open-btn:disabled { opacity: .45; cursor: not-allowed; }
+
         /* Popup xem thông tin */
         .modal {
             position: fixed; inset: 0;
@@ -342,6 +394,12 @@
             </button>
         </form>
 
+        <!-- Mở miễn phí: thay ô nhập và nút Mở khóa bằng Thông tin / Chia sẻ -->
+        <div class="free-actions" id="freeActions">
+            <button type="button" class="free-btn" id="freeInfoBtn">Thông tin</button>
+            <button type="button" class="free-btn" id="freeShareBtn">Chia sẻ</button>
+        </div>
+
         <!-- "Nội dung sẽ mở sau ..." / "Nội dung sẽ đóng sau ..." (ngay dưới nút Mở khóa) -->
         <p class="note-msg" id="noteMsg" role="status" hidden></p>
 
@@ -352,9 +410,14 @@
     <!-- Modal Thông tin -->
     <div class="modal" id="infoModal" aria-hidden="true">
         <div class="modal-content" role="dialog" aria-labelledby="infoTitle">
+            <button type="button" class="modal-x" id="closeBtn" aria-label="Đóng">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
             <h3 id="infoTitle">Thông tin</h3>
-            <p id="charInfo">Đang tải thông tin...</p>
-            <button class="close-btn" id="closeBtn">Đóng</button>
+            <div class="modal-body">
+                <p id="charInfo">Đang tải thông tin...</p>
+                <button type="button" class="free-open-btn" id="freeOpenBtn">Mở</button>
+            </div>
         </div>
     </div>
 
@@ -576,6 +639,8 @@
             unlockBtn.disabled = true;
             showMsg('');
             card.classList.remove('is-locked');
+            card.classList.remove('is-free');
+            document.body.classList.remove('is-free');
         }
 
         // Đã hết hạn: ẩn ô nhập, nút và mô tả, chỉ còn thông báo với màu chữ đã chọn
@@ -602,6 +667,18 @@
         // Sắp đóng: ô nhập vẫn dùng được, chỉ hiện thêm dòng "Nội dung sẽ đóng sau ..." dưới nút
         function showWarn(message, color, seconds) {
             showNote((message && String(message).trim()) || 'Nội dung sẽ đóng sau {con_lai}', color, seconds);
+        }
+
+        // Mở miễn phí: không cần mật khẩu. Thay ô nhập bằng thông báo có đếm ngược và 2 nút Thông tin / Chia sẻ.
+        // Nút "Mở" nằm trong popup Thông tin. Hết khoảng thì trang tự tải lại và trở về bình thường.
+        function showFree(message, color, seconds) {
+            stopLockUi();
+            card.classList.add('is-free');
+            document.body.classList.add('is-free');
+            $('noteMsg').hidden = true;
+            const text = (message && String(message).trim()) || 'Mở miễn phí, kết thúc sau {con_lai}';
+            subtitle.style.color = validColor(color);
+            startCountdown(seconds, (left) => { subtitle.innerText = fillTpl(text, left); });
         }
 
         // IP nước ngoài/VPN khi nhân vật chỉ dành cho Việt Nam (vn_only): ẩn ô nhập
@@ -632,6 +709,7 @@
                     if (data.expired) showExpired(data.expired_message, data.expired_color);
                     else if (data.not_open) showNotOpen(data.not_open_message, data.not_open_color, data.opens_in);
                     else if (data.region_blocked) blockRegion();
+                    else if (data.free) showFree(data.free_message, data.free_color, data.free_ends_in);
                     else if (data.warn) showWarn(data.warn_message, data.warn_color, data.expires_in);
 
                     // Chỉ hiện khung ảnh khi tải ảnh thành công (tránh làm lệch khung nếu link hỏng)
@@ -671,6 +749,7 @@
                 if (st && st.expired) showExpired(st.expired_message, st.expired_color);
                 else if (st && st.not_open) showNotOpen(st.not_open_message, st.not_open_color, st.opens_in);
                 else if (st && st.region_blocked) blockRegion();
+                else if (st && st.free) showFree(st.free_message, st.free_color, st.free_ends_in);
                 else if (st && st.locked) applyLock(st.retry_after);
                 else if (lockEnd) clearLock();
             } catch (err) {
@@ -785,6 +864,32 @@
         function closeInfo() { modal.classList.remove('show'); modal.setAttribute('aria-hidden', 'true'); }
 
         $('infoBtn').addEventListener('click', openInfo);
+        $('freeInfoBtn').addEventListener('click', openInfo);
+        $('freeShareBtn').addEventListener('click', () => $('shareBtn').click());
+        $('freeOpenBtn').addEventListener('click', freeOpen);
+
+        // Bấm "Mở" trong popup khi đang mở miễn phí: máy chủ kiểm tra khoảng thời gian rồi mới trả link
+        async function freeOpen() {
+            const btn = $('freeOpenBtn');
+            btn.disabled = true;
+            try {
+                const res = await rpc('open_free', { p_char: charId, p_device: DEVICE_ID });
+                if (res && res.ok && typeof res.url === 'string' && /^https?:\/\//i.test(res.url)) {
+                    window.location.href = res.url;
+                    return;
+                }
+                if (res && res.region) { closeInfo(); blockRegion(); return; }
+                // Hết khoảng miễn phí ngay lúc bấm: tải lại để hiện trạng thái mới
+                closeInfo();
+                toast('Thời gian mở miễn phí đã kết thúc. Trang sẽ tải lại.');
+                setTimeout(() => location.reload(), 1500);
+            } catch (err) {
+                console.error(err);
+                toast('Lỗi kết nối máy chủ! Vui lòng thử lại sau.');
+            } finally {
+                btn.disabled = false;
+            }
+        }
         $('closeBtn').addEventListener('click', closeInfo);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeInfo(); });
         document.addEventListener('keydown', (e) => {
