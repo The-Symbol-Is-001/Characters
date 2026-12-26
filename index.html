@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mở Khóa Nội Dung</title>
     <meta name="theme-color" content="#121212">
+    <!-- Logo trên tab trình duyệt và khi chia sẻ link -->
+    <link rel="icon" href="https://cdn.imagetourls.com/uploads/tyImg/aMD7SP34.png">
+    <link rel="apple-touch-icon" href="https://cdn.imagetourls.com/uploads/tyImg/aMD7SP34.png">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Mở Khóa Nội Dung">
+    <meta property="og:description" content="Nhập mật khẩu hoặc mã để mở nội dung.">
+    <meta property="og:image" content="https://cdn.imagetourls.com/uploads/tyImg/aMD7SP34.png">
+    <meta name="twitter:card" content="summary">
     <!-- Mở sẵn kết nối tới Supabase để lần kiểm tra mật khẩu nhanh hơn -->
     <link rel="preconnect" href="https://andgpppjqlxbsrzohvos.supabase.co" crossorigin>
     <style>
@@ -70,6 +78,41 @@
             background: #262626;
         }
         .char-avatar[hidden] { display: none; }
+
+        /* Ảnh / video / voice của nhân vật: y hệt ảnh đại diện (cùng kích cỡ, viền, bo góc, nền).
+           Vuốt ngang để xem mục tiếp theo. Không có mũi tên, chấm hay chú thích */
+        .media { margin: 0 auto 18px; }
+        .media[hidden] { display: none; }
+        .media-track {
+            display: flex;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            scrollbar-width: none;
+            cursor: grab;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .media-track::-webkit-scrollbar { display: none; }
+        .media-track.dragging { scroll-snap-type: none; cursor: grabbing; }
+        .media-slide {
+            flex: 0 0 100%;
+            height: 165px;
+            scroll-snap-align: start;
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+            border: 1px solid #3a3a3a;
+            border-radius: 12px;
+            background: #262626;
+        }
+        .media-slide img,
+        .media-slide video { width: 100%; height: 100%; display: block; }
+        .media-slide img { object-fit: cover; -webkit-user-drag: none; }
+        .media-slide video { object-fit: contain; background: #000; border-radius: 11px; cursor: pointer; }
+        .media-track.dragging video { cursor: grabbing; }
+        .media-slide.is-audio { padding: 0 16px; }
+        .media-slide audio { width: 100%; }
 
         /* Khi có ảnh thì thu gọn khoảng cách tiêu đề một chút để khung không bị quá dài */
         .lock-container.has-avatar .subtitle { margin-bottom: 20px; }
@@ -239,6 +282,59 @@
         .free-actions { display: none; flex-direction: column; gap: 10px; margin-top: 14px; }
         .lock-container.is-free #unlockForm { display: none; }
         .lock-container.is-free .free-actions { display: flex; }
+
+        /* Đã mở khóa mà nhân vật có media: giữ trang, ẩn ô nhập và nút phụ, hiện nút "Mở" tới link bí mật
+           (đặt sau quy tắc is-free để ghi đè được) */
+        .open-link {
+            display: none;
+            align-items: center; justify-content: center;
+            box-sizing: border-box;
+            width: 100%; height: 46px;
+            margin-top: 14px;
+            text-decoration: none;
+        }
+        .lock-container.is-opened #unlockForm,
+        .lock-container.is-opened #subtitleText,
+        .lock-container.is-opened .free-actions,
+        .lock-container.is-opened .note-msg,
+        .lock-container.is-opened .msg { display: none; }
+        .lock-container.is-opened .open-link { display: flex; }
+
+        /* Đã mở khóa mà nhân vật có VIDEO: video chiếm từ đầu nội dung tới hết chỗ ô nhập (chiều cao do JS đặt),
+           bên dưới chỉ còn nút Mở */
+        .lock-container.is-video-open #charName,
+        .lock-container.is-video-open #subtitleText,
+        .lock-container.is-video-open #cardInfoBtn { display: none; }
+        .lock-container.is-video-open .media-slide { height: var(--media-h, 165px); }
+
+        /* Video toàn màn hình: chỉ ở đây mới có nút (phát/tạm dừng, thanh thời gian, đóng), không có nút âm lượng */
+        .viewer { position: fixed; inset: 0; z-index: 150; background: #000; }
+        .viewer[hidden] { display: none; }
+        .viewer video { width: 100%; height: 100%; display: block; object-fit: contain; }
+        .viewer-btn {
+            display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+            width: 44px; height: 44px;
+            border: none; border-radius: 50%;
+            background: rgba(0, 0, 0, .5); color: #fff;
+            cursor: pointer;
+        }
+        .viewer-btn svg { width: 22px; height: 22px; }
+        .viewer-close {
+            position: absolute;
+            top: calc(12px + env(safe-area-inset-top, 0px));
+            right: calc(12px + env(safe-area-inset-right, 0px));
+        }
+        .viewer-bar {
+            position: absolute; left: 0; right: 0; bottom: 0;
+            display: flex; align-items: center; gap: 10px;
+            padding: 24px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+            background: linear-gradient(transparent, rgba(0, 0, 0, .75));
+        }
+        .viewer-bar input { flex: 1; min-width: 0; height: 28px; accent-color: #fff; cursor: pointer; }
+        .viewer-time { color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
+        .viewer-play .icon-play, .viewer-play.is-playing .icon-pause { display: block; }
+        .viewer-play .icon-pause, .viewer-play.is-playing .icon-play { display: none; }
+        .viewer.ui-off .viewer-close, .viewer.ui-off .viewer-bar { display: none; }
         .free-btn {
             width: 100%; height: 46px;
             background: linear-gradient(180deg, #555 0%, var(--accent) 100%);
@@ -442,6 +538,11 @@
         <!-- Ảnh đại diện hình chữ nhật (tự ẩn khi không có link avatar) -->
         <img id="charAvatar" class="char-avatar" alt="" hidden>
 
+        <!-- Ảnh / video / voice của nhân vật (tự ẩn khi không có). Vuốt ngang để xem mục khác -->
+        <div class="media" id="mediaBox" hidden>
+            <div class="media-track" id="mediaTrack"></div>
+        </div>
+
         <!-- Tiêu đề và mô tả -->
         <h2 id="charName">Đang tải...</h2>
         <p class="subtitle" id="subtitleText">Vui lòng nhập mật khẩu để mở khóa</p>
@@ -469,6 +570,10 @@
                 <span id="unlockLabel">Mở khóa</span>
             </button>
         </form>
+
+        <!-- Đã mở khóa: nút Thông tin (nhân vật không có video) rồi nút "Mở" tới link bí mật -->
+        <button type="button" class="free-btn open-link" id="cardInfoBtn">Thông tin</button>
+        <a class="free-btn open-link" id="openLinkBtn" href="#">Mở</a>
 
         <!-- Mở miễn phí: thay ô nhập và nút Mở khóa bằng Thông tin / Chia sẻ -->
         <div class="free-actions" id="freeActions">
@@ -514,6 +619,23 @@
             <h3 id="qrTitle">Mã QR</h3>
             <div class="qr-box" id="qrBox"></div>
             <p class="qr-hint">Quét mã để mở trang này</p>
+        </div>
+    </div>
+
+    <!-- Video toàn màn hình (mở khi bấm vào video) -->
+    <div class="viewer" id="videoViewer" role="dialog" aria-modal="true" aria-label="Video" hidden>
+        <video id="viewerVideo" playsinline></video>
+        <button type="button" class="viewer-btn viewer-close" id="viewerClose" aria-label="Đóng">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <div class="viewer-bar">
+            <button type="button" class="viewer-btn viewer-play" id="viewerPlay" aria-label="Phát">
+                <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+            </button>
+            <span class="viewer-time" id="viewerNow">0:00</span>
+            <input type="range" id="viewerSeek" min="0" max="1000" step="1" value="0" aria-label="Thời gian video">
+            <span class="viewer-time" id="viewerTotal">0:00</span>
         </div>
     </div>
 
@@ -2895,6 +3017,9 @@ var qrcode = function() {
         const card = $('card'), input = $('passwordInput'), unlockBtn = $('unlockBtn'),
               unlockLabel = $('unlockLabel'), msg = $('msg'), subtitle = $('subtitleText'),
               eyeBtn = $('eyeBtn'), field = $('field'), avatarEl = $('charAvatar');
+        const mediaBox = $('mediaBox'), mediaTrack = $('mediaTrack'), openLinkBtn = $('openLinkBtn');
+        let mediaItems = [];                // media đang hiện trên trang
+        let mediaIndex = 0;                 // mục đang xem
 
         const SUBTITLE_DEFAULT = subtitle.innerText;
         let busy = false;
@@ -3177,6 +3302,244 @@ var qrcode = function() {
         }
 
         // ==========================================
+        // 5c. MEDIA: ẢNH / VIDEO / VOICE CỦA NHÂN VẬT
+        //     Hiện đúng kích cỡ ảnh đại diện. Vuốt ngang (chạm) hoặc kéo chuột để xem mục khác.
+        //     Video trong khung không có nút; bấm vào mới xem toàn màn hình.
+        // ==========================================
+        function isHttpUrl(u) { return typeof u === 'string' && /^https?:\/\//i.test(u); }
+
+        // Chỉ nhận đúng loại và link https (kiểm tra lại dù máy chủ đã lọc)
+        function safeMediaItems(list) {
+            if (!Array.isArray(list)) return [];
+            return list
+                .filter(m => m && ['image', 'video', 'audio'].includes(m.kind)
+                             && typeof m.url === 'string' && /^https:\/\//i.test(m.url.trim()))
+                .map(m => ({ kind: m.kind, url: m.url.trim() }));
+        }
+
+        // Hiện khung media thay cho ảnh đại diện. Trả về false nếu không có mục hợp lệ nào
+        function showMedia(list) {
+            const items = safeMediaItems(list);
+            if (!items.length) return false;
+            mediaItems = items;
+            buildMedia();
+            mediaBox.hidden = false;
+            avatarEl.hidden = true;
+            card.classList.add('has-avatar');
+            return true;
+        }
+
+        function buildMedia() {
+            mediaTrack.textContent = '';
+            mediaItems.forEach((m) => {
+                const slide = document.createElement('div');
+                slide.className = 'media-slide' + (m.kind === 'audio' ? ' is-audio' : '');
+                let el;
+                if (m.kind === 'image') {
+                    el = document.createElement('img');
+                    el.alt = '';
+                    el.loading = 'lazy';
+                    el.draggable = false;
+                } else if (m.kind === 'video') {
+                    // Trong khung không có nút nào; bấm vào mới mở toàn màn hình
+                    el = document.createElement('video');
+                    el.preload = 'metadata';
+                    el.playsInline = true;
+                    el.tabIndex = 0;
+                    el.setAttribute('role', 'button');
+                    el.setAttribute('aria-label', 'Xem video toàn màn hình');
+                    const video = el;
+                    el.addEventListener('click', () => { if (!mediaDragged) openViewer(m.url, video); });
+                    el.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(m.url, video); }
+                    });
+                } else {
+                    el = document.createElement('audio');
+                    el.controls = true;
+                    el.preload = 'metadata';
+                }
+                // '#t=0.001' để điện thoại hiện khung hình đầu của video thay vì ô đen
+                el.src = m.kind === 'video' && !m.url.includes('#') ? m.url + '#t=0.001' : m.url;
+                slide.appendChild(el);
+                mediaTrack.appendChild(slide);
+            });
+            mediaTrack.scrollLeft = 0;
+            mediaIndex = 0;
+        }
+
+        function goMedia(i) {
+            const n = mediaItems.length;
+            if (!n) return;
+            i = Math.max(0, Math.min(n - 1, i));
+            mediaTrack.scrollTo({ left: i * mediaTrack.clientWidth, behavior: 'smooth' });
+        }
+
+        // Vuốt (cuộn gốc của trình duyệt): đổi mục đang xem, tạm dừng video/voice ở mục khác
+        mediaTrack.addEventListener('scroll', () => {
+            const i = Math.round(mediaTrack.scrollLeft / (mediaTrack.clientWidth || 1));
+            if (i === mediaIndex || i < 0 || i >= mediaItems.length) return;
+            mediaIndex = i;
+            Array.from(mediaTrack.children).forEach((s, k) => {
+                if (k !== i) s.querySelectorAll('video, audio').forEach(v => v.pause());
+            });
+        }, { passive: true });
+
+        // Kéo bằng chuột (máy tính). Không kéo khi bấm vào voice
+        let mediaDrag = null;
+        let mediaDragged = false;           // vừa kéo xong: cú bấm kèm theo không mở video
+        mediaTrack.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'mouse' || e.button !== 0) return;
+            if (e.target.closest('audio')) return;
+            mediaDrag = { x: e.clientX, left: mediaTrack.scrollLeft, moved: false };
+            mediaTrack.classList.add('dragging');
+        });
+        window.addEventListener('pointermove', (e) => {
+            if (!mediaDrag) return;
+            const dx = e.clientX - mediaDrag.x;
+            if (Math.abs(dx) > 4) mediaDrag.moved = true;
+            mediaTrack.scrollLeft = mediaDrag.left - dx;
+        });
+        function endMediaDrag() {
+            if (!mediaDrag) return;
+            const moved = mediaDrag.moved;
+            mediaDrag = null;
+            mediaTrack.classList.remove('dragging');
+            if (moved) {
+                mediaDragged = true;
+                setTimeout(() => { mediaDragged = false; }, 0);
+                goMedia(Math.round(mediaTrack.scrollLeft / (mediaTrack.clientWidth || 1)));
+            }
+        }
+        window.addEventListener('pointerup', endMediaDrag);
+        window.addEventListener('pointercancel', endMediaDrag);
+
+        // Đổi kích thước màn hình: giữ đúng mục đang xem
+        window.addEventListener('resize', () => {
+            if (mediaItems.length) mediaTrack.scrollLeft = mediaIndex * mediaTrack.clientWidth;
+        });
+
+        // ----- Video toàn màn hình: nút tự làm vì trình phát có sẵn không cho bỏ riêng nút âm lượng -----
+        const viewer = $('videoViewer'), viewerVideo = $('viewerVideo'), viewerPlay = $('viewerPlay'),
+              viewerSeek = $('viewerSeek'), viewerNow = $('viewerNow'), viewerTotal = $('viewerTotal');
+        let viewerHideTimer = 0, viewerOpener = null;
+
+        function clockText(sec) {
+            const s = Number.isFinite(sec) && sec > 0 ? Math.floor(sec) : 0;
+            const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = String(s % 60).padStart(2, '0');
+            return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+        }
+
+        // Hiện nút; đang phát thì tự ẩn sau 3 giây
+        function showViewerUi() {
+            viewer.classList.remove('ui-off');
+            clearTimeout(viewerHideTimer);
+            if (!viewerVideo.paused) viewerHideTimer = setTimeout(() => viewer.classList.add('ui-off'), 3000);
+        }
+
+        function syncViewer() {
+            const d = viewerVideo.duration, t = viewerVideo.currentTime;
+            viewerNow.textContent = clockText(t);
+            viewerTotal.textContent = clockText(d);
+            viewerSeek.value = Number.isFinite(d) && d > 0 ? Math.round(t / d * 1000) : 0;
+        }
+
+        function syncPlayButton() {
+            const playing = !viewerVideo.paused;
+            viewerPlay.classList.toggle('is-playing', playing);
+            viewerPlay.setAttribute('aria-label', playing ? 'Tạm dừng' : 'Phát');
+            showViewerUi();
+        }
+
+        function openViewer(url, opener) {
+            if (!viewer.hidden) return;
+            mediaTrack.querySelectorAll('audio').forEach(a => a.pause());
+            viewerOpener = opener;
+            viewerVideo.src = url;
+            viewer.hidden = false;
+            document.documentElement.style.overflow = 'hidden';
+            syncViewer();
+            const playing = viewerVideo.play();             // gọi ngay trong cú bấm để phát được có tiếng
+            if (playing) playing.catch(() => {});
+            // Toàn màn hình thật nếu trình duyệt cho phép; iPhone không cho thì lớp này che cả trang
+            const enter = viewer.requestFullscreen || viewer.webkitRequestFullscreen;
+            if (enter) Promise.resolve(enter.call(viewer)).catch(() => {});
+            history.pushState({ viewer: true }, '');        // nút Back của điện thoại sẽ đóng video
+            showViewerUi();
+            viewerPlay.focus({ preventScroll: true });
+        }
+
+        function closeViewer(fromBack) {
+            if (viewer.hidden) return;
+            viewer.hidden = true;
+            clearTimeout(viewerHideTimer);
+            viewerVideo.pause();
+            viewerVideo.removeAttribute('src');
+            viewerVideo.load();
+            document.documentElement.style.overflow = '';
+            if ((document.fullscreenElement || document.webkitFullscreenElement) === viewer) {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen;
+                Promise.resolve(exit.call(document)).catch(() => {});
+            }
+            if (!fromBack && history.state && history.state.viewer) history.back();
+            if (viewerOpener) viewerOpener.focus({ preventScroll: true });
+        }
+
+        $('viewerClose').addEventListener('click', () => closeViewer());
+        viewerPlay.addEventListener('click', () => {
+            if (viewerVideo.paused) viewerVideo.play().catch(() => {});
+            else viewerVideo.pause();
+        });
+        // Chạm vào hình: đang phát thì ẩn/hiện nút
+        viewerVideo.addEventListener('click', () => {
+            if (viewer.classList.contains('ui-off')) showViewerUi();
+            else if (!viewerVideo.paused) viewer.classList.add('ui-off');
+        });
+        viewerSeek.addEventListener('input', () => {
+            const d = viewerVideo.duration;
+            if (Number.isFinite(d)) viewerVideo.currentTime = viewerSeek.value / 1000 * d;
+            showViewerUi();
+        });
+        ['play', 'pause'].forEach(n => viewerVideo.addEventListener(n, syncPlayButton));
+        ['timeupdate', 'durationchange'].forEach(n => viewerVideo.addEventListener(n, syncViewer));
+        window.addEventListener('popstate', () => closeViewer(true));
+        // Thoát toàn màn hình bằng cử chỉ / phím của máy thì đóng luôn video
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach(n => document.addEventListener(n, () => {
+            if (!(document.fullscreenElement || document.webkitFullscreenElement)) closeViewer();
+        }));
+
+        // Đã mở đúng.
+        //   alwaysStay = true (mở bằng mật khẩu): luôn giữ trang.
+        //   alwaysStay = false (mở miễn phí): giữ trang nếu có media, không thì chuyển thẳng tới link như cũ.
+        // Có video: video chiếm từ đầu nội dung tới hết chỗ ô nhập, bên dưới chỉ còn nút Mở.
+        // Không có video: ẩn ô nhập và dòng chữ mời nhập, hiện nút Thông tin rồi nút Mở.
+        // Trả về true nếu giữ trang.
+        function finishOpen(url, media, alwaysStay) {
+            const list = mediaItems.length ? mediaItems : safeMediaItems(media);
+            card.classList.add('is-open');
+            if (!alwaysStay && !list.length) {
+                window.location.href = url;
+                return false;
+            }
+            const hasVideo = list.some(m => m.kind === 'video');
+
+            // Đo khung video khi các phần tử còn đang hiện (trước khi ẩn tên và ô nhập)
+            let videoH = 0;
+            if (hasVideo) {
+                const topEl = !mediaBox.hidden ? mediaBox : (!avatarEl.hidden ? avatarEl : $('charName'));
+                videoH = unlockForm.getBoundingClientRect().bottom - topEl.getBoundingClientRect().top;
+            }
+
+            if (!mediaItems.length) showMedia(media);
+            openLinkBtn.setAttribute('href', url);
+            card.classList.add('is-opened');
+            if (hasVideo && mediaItems.length) {
+                mediaBox.style.setProperty('--media-h', Math.max(165, Math.round(videoH)) + 'px');
+                card.classList.add('is-video-open');
+            }
+            return true;
+        }
+
+        // ==========================================
         // 6. TẢI DỮ LIỆU (chạy song song)
         // ==========================================
         async function loadData() {
@@ -3199,6 +3562,7 @@ var qrcode = function() {
                     // Chỉ hiện khung ảnh khi tải ảnh thành công (tránh làm lệch khung nếu link hỏng)
                     if (data.avatar && data.avatar.trim() !== '') {
                         avatarEl.onload = () => {
+                            if (mediaItems.length) return;     // đã có media thì không hiện ảnh đại diện nữa
                             avatarEl.hidden = false;
                             card.classList.add('has-avatar');
                         };
@@ -3212,6 +3576,9 @@ var qrcode = function() {
                         avatarEl.hidden = true;
                         card.classList.remove('has-avatar');
                     }
+
+                    // Media (ảnh/video/voice) gửi trước khi mở khoá: hiện thay cho ảnh đại diện
+                    if (Array.isArray(data.media) && data.media.length) showMedia(data.media);
                 } else {
                     fatal = true;
                     $('charName').innerText = 'Không tìm thấy nhân vật';
@@ -3297,10 +3664,9 @@ var qrcode = function() {
                 setBusy(false);
 
                 // Đúng mật khẩu (kể cả khi đây là lượt cuối và ô nhập sẽ bị khóa sau đó)
-                if (res && res.ok && typeof res.url === 'string' && /^https?:\/\//i.test(res.url)) {
-                    card.classList.add('is-open');
-                    unlockLabel.textContent = 'Đã mở khóa ✓';
-                    window.location.href = res.url;
+                if (res && res.ok && isHttpUrl(res.url)) {
+                    unlockLabel.textContent = 'Mở';
+                    finishOpen(res.url, res.media, true);   // mở bằng mật khẩu: luôn giữ trang
                     return;
                 }
 
@@ -3365,6 +3731,7 @@ var qrcode = function() {
         function closeInfo() { modal.classList.remove('show'); modal.setAttribute('aria-hidden', 'true'); }
 
         $('infoBtn').addEventListener('click', openInfo);
+        $('cardInfoBtn').addEventListener('click', openInfo);
         $('freeInfoBtn').addEventListener('click', openInfo);
         $('freeShareBtn').addEventListener('click', () => $('shareBtn').click());
         $('freeOpenBtn').addEventListener('click', freeOpen);
@@ -3375,8 +3742,8 @@ var qrcode = function() {
             btn.disabled = true;
             try {
                 const res = await rpc('open_free', { p_char: charId, p_device: DEVICE_ID });
-                if (res && res.ok && typeof res.url === 'string' && /^https?:\/\//i.test(res.url)) {
-                    window.location.href = res.url;
+                if (res && res.ok && isHttpUrl(res.url)) {
+                    if (finishOpen(res.url, res.media, false)) closeInfo();   // có media: đóng popup, giữ trang
                     return;
                 }
                 if (res && res.region) { closeInfo(); blockRegion(); return; }
@@ -3653,7 +4020,7 @@ var qrcode = function() {
         $('closeBtn').addEventListener('click', closeInfo);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeInfo(); });
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') { closeInfo(); closeQr(); setMenu(false); }
+            if (e.key === 'Escape') { closeViewer(); closeInfo(); closeQr(); setMenu(false); }
         });
 
         // ==========================================
