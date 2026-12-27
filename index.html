@@ -3526,7 +3526,9 @@ var qrcode = function() {
             let videoH = 0;
             if (hasVideo) {
                 const topEl = !mediaBox.hidden ? mediaBox : (!avatarEl.hidden ? avatarEl : $('charName'));
-                videoH = unlockForm.getBoundingClientRect().bottom - topEl.getBoundingClientRect().top;
+                // Mở miễn phí không có ô nhập: lấy đáy hàng nút đang đứng thay chỗ nó
+                const bottomEl = unlockForm.offsetHeight ? unlockForm : $('freeActions');
+                videoH = bottomEl.getBoundingClientRect().bottom - topEl.getBoundingClientRect().top;
             }
 
             if (!mediaItems.length) showMedia(media);
